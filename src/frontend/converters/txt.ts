@@ -1,3 +1,4 @@
+import { getDocument, GlobalWorkerOptions } from "pdfjs-dist"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Chords, Item, Show, Slide, SlideData } from "../../types/Show"
@@ -5,6 +6,7 @@ import { ShowObj } from "../classes/Show"
 import { getItemText, getSlideText } from "../components/edit/scripts/textStyle"
 import { clone } from "../components/helpers/array"
 import { history } from "../components/helpers/history"
+import { encodeFilePath } from "../components/helpers/media"
 import { checkName, getCustomMetadata, getLabelId } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
 import { linesToTextboxes } from "../components/show/formatTextEditor"
@@ -12,6 +14,7 @@ import { VIRTUAL_BREAK_CHAR } from "../show/slides"
 import { activePopup, activeProject, activeShow, alertMessage, dictionary, drawerTabsData, formatNewShow, groupNumbers, groups, special, splitLines } from "../stores"
 import { translateText } from "../utils/language"
 import { setTempShows } from "./importHelpers"
+import { lyricsToSongs, pdfPagesToText, type PdfTextItem } from "./pdfLyrics"
 
 export function getQuickExample() {
     const tip = translateText("create_show.quick_lyrics_example_tip")
@@ -35,8 +38,12 @@ export function convertTexts(files: { content: string; name?: string; extension?
     const tempShows: { id: string; show: Show }[] = []
 
     setTimeout(() => {
-        files?.forEach(({ content, name }) => {
-            const showData = convertText({ name, category: activeCategory, text: content, noFormatting: true, returnData: true })
+        // one file can hold several songs ("Chant 1 : ...", "Chant 2 : ..."), each becomes its own show
+        const songs = (files || []).flatMap(({ content, name }) => lyricsToSongs(content.normalize("NFC"), name || ""))
+        songs.forEach(({ text, name }) => {
+            // imported lyrics default to 2 lines per slide, unless the user picked another split in "Create show"
+            const maxLines = Number(get(splitLines)) || 2
+            const showData = convertText({ name, category: activeCategory, text, noFormatting: true, returnData: true, maxLines, alignTop: true })
             tempShows.push(showData)
         })
 
@@ -44,9 +51,40 @@ export function convertTexts(files: { content: string; name?: string; extension?
     }, 50)
 }
 
+// PDF files arrive from the main process with empty content; read their text here with pdf.js.
+// One PDF can hold several songs, which then become one show each.
+export async function extractPdfTexts(files: { content: string; name?: string; extension?: string; path?: string }[]) {
+    GlobalWorkerOptions.workerSrc = "./assets/pdf.worker.min.mjs"
+
+    const converted = await Promise.all(
+        files.map(async (file) => {
+            if (file.extension !== "pdf" || !file.path) return [file]
+            try {
+                return [{ ...file, content: pdfPagesToText(await readPdfItems(file.path)) }]
+            } catch (err) {
+                console.error("Could not read PDF text:", err)
+                return []
+            }
+        })
+    )
+    return converted.flat()
+}
+
+async function readPdfItems(path: string) {
+    const pdf = await getDocument({ url: encodeFilePath(path) }).promise
+    const pages: PdfTextItem[][] = []
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const content = await (await pdf.getPage(pageNumber)).getTextContent()
+        pages.push(content.items.flatMap((item) => ("str" in item ? [{ str: item.str, x: item.transform[4], y: item.transform[5], width: item.width }] : [])))
+    }
+
+    return pages
+}
+
 // convert a plain text input into a show
 // , onlySlides: boolean = false, { existingSlides } = { existingSlides: {} }
-export function convertText({ name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true }: any) {
+export function convertText({ name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true, maxLines = Number(get(splitLines)), alignTop = false }: any) {
     // remove empty spaces (as groups [] should be used for empty slides)
     // in "Text edit" spaces can be used to create empty "child" slides
     text = text.replaceAll("\r", "").replaceAll("\n \n", "\n\n")
@@ -113,7 +151,7 @@ export function convertText({ name = "", origin = "", category = null, text, noF
     const show: Show = new ShowObj(false, category, layoutID)
     if (origin) show.origin = origin
     // , existingSlides
-    const { slides, layouts } = createSlides(labeled, noFormatting)
+    const { slides, layouts } = createSlides(labeled, noFormatting, maxLines, alignTop)
 
     // if (onlySlides) return { slides, layouts }
 
@@ -294,7 +332,7 @@ function insertChordsIntoLyrics(chordLine: string, lyricLine: string): string {
 
 // TODO: this sometimes splits all slides up with no children (when adding [group])
 // , existingSlides = {}
-function createSlides(labeled: { type: string; text: string }[], noFormatting) {
+function createSlides(labeled: { type: string; text: string }[], noFormatting: boolean, maxLines: number, alignTop: boolean) {
     const slides: { [key: string]: Slide } = {}
     const layouts: SlideData[] = []
 
@@ -365,9 +403,9 @@ function createSlides(labeled: { type: string; text: string }[], noFormatting) {
         const slideLines = allLines[0].split("\n").filter(Boolean)
 
         // split lines into a set amount of lines
-        if (Number(get(splitLines)) && slideLines.length > get(splitLines)) {
+        if (maxLines && slideLines.length > maxLines) {
             allLines = []
-            while (slideLines.length) allLines.push(slideLines.splice(0, get(splitLines)).join("\n"))
+            while (slideLines.length) allLines.push(slideLines.splice(0, maxLines).join("\n"))
         }
 
         const children: string[] = []
@@ -389,6 +427,8 @@ function createSlides(labeled: { type: string; text: string }[], noFormatting) {
         function createSlide(lines: string, slideIndex: number) {
             let items: Item[] = linesToItems(lines)
             if (!items.length) return
+            // imported lyrics sit at the top of the slide instead of vertically centered
+            if (alignTop) items.forEach((item) => (item.align = "align-items:flex-start;"))
 
             // get active show
             if (_show().get()) {

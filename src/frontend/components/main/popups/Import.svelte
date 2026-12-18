@@ -29,7 +29,7 @@
     const freeshow_more_formats = freeshow_formats.filter((format) => ["freeshow_template", "freeshow_action", "freeshow_stage", "freeshow_theme"].includes(format.id))
 
     const text_formats: { name: string; extensions: string[]; id: string; shortcut?: string; tutorial?: string; popup?: Popups }[] = [
-        { name: "formats.text", extensions: ["txt"], id: "txt" },
+        { name: "formats.text", extensions: ["txt", "md", "doc", "docx", "pdf"], id: "txt" },
         { name: "CSV", extensions: ["csv"], id: "csv" },
         { name: "ChordPro", extensions: ["cho", "crd", "chopro", "chordpro", "chord", "pro", "txt", "onsong"], id: "chordpro" },
         { name: "Word", extensions: ["doc", "docx"], id: "word" },
@@ -192,7 +192,7 @@
     <HRule title="settings.text_import" />
 
     <div style="display: flex;gap: 5px;">
-        {#each text_formats.filter((a) => ["txt", "chordpro"].includes(a.id)) as format}
+        {#each text_formats.filter((a) => ["txt", "word", "chordpro"].includes(a.id)) as format}
             <MaterialButton
                 variant="outlined"
                 style="justify-content: start;flex: 1;min-height: 50px;font-weight: normal;"

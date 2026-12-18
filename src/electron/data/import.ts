@@ -31,11 +31,12 @@ const specialImports = {
     word: async (files: string[]) => {
         const data: FileData[] = []
 
-        // https://www.npmjs.com/package/word-extractor
-        const extractor = new WordExtractor()
         for await (const filePath of files) {
-            const extracted = await extractor.extract(filePath)
-            data.push({ name: getFileName(filePath), content: extracted.getBody() })
+            try {
+                data.push({ name: getFileName(filePath), content: await extractWordText(filePath) })
+            } catch (err) {
+                console.error(`Error importing Word file "${filePath}":`, err)
+            }
         }
 
         return data
@@ -171,12 +172,76 @@ async function readFile(filePath: string, encoding: BufferEncoding = "utf8", id?
 
     try {
         if (id === "propresenter" && extension === "pro") content = await decodeProto(filePath)
+        else if (id === "txt") content = await readLyricsFile(filePath, extension)
         else content = await readFileAsync(filePath, encoding)
     } catch (err) {
         console.error("Error reading file:", (err as Error).stack)
     }
 
     return { content, path: filePath, name, extension }
+}
+
+// https://www.npmjs.com/package/word-extractor (handles both .doc and .docx)
+async function extractWordText(filePath: string): Promise<string> {
+    const extracted = await new WordExtractor().extract(filePath)
+    return cleanWordText(extracted.getBody())
+}
+
+// Make Word text look like a plain .txt, so it is split into slides the same way:
+// no tab indents or non-breaking spaces, and several empty paragraphs count as one stanza break.
+export function cleanWordText(text: string): string {
+    return text
+        .replace(/\r\n?/g, "\n")
+        .replace(/[\u000b\u2028]/g, "\n")
+        .replace(/[\u00a0\u202f\t]/g, " ")
+        .split("\n")
+        .map((line) => line.replace(/ {2,}/g, " ").trim())
+        .join("\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+}
+
+// The "Text" import also accepts Word and PDF lyrics. PDF text is extracted in the renderer, where pdf.js is already set up.
+async function readLyricsFile(filePath: string, extension: string): Promise<string> {
+    if (extension === "doc" || extension === "docx") return extractWordText(filePath)
+    if (extension === "pdf") return ""
+    const text = decodeText(await readFileBufferAsync(filePath))
+    return extension === "md" ? markdownToLyrics(text) : text
+}
+
+// Markdown lyrics: headings become FreeShow groups ("## Refrain" -> "[Refrain]"), formatting marks are dropped.
+export function markdownToLyrics(text: string): string {
+    return text
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((line) => {
+            const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/)
+            // "# Title" is the song title, already the show name; sub-headings name the stanza below them
+            if (heading) return heading[1].length > 1 && heading[2] ? `[${heading[2]}]` : ""
+            if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) return ""
+            return line
+                .replace(/^\s*>\s?/, "")
+                .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+                .replace(/(\*\*|__|\*|_|~~|`)(\S(?:.*?\S)?)\1/g, "$2")
+                .replace(/\\$/, "")
+                .trim()
+        })
+        .join("\n")
+        .replace(/^(\[.*\])\n+/gm, "$1\n") // a heading followed by a blank line still belongs to the next stanza
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+}
+
+// Text files saved on Windows are often ANSI (Windows-1252) or UTF-16, not UTF-8,
+// which turned "é" / "è" into "�" when read as UTF-8.
+export function decodeText(buffer: Buffer): string {
+    if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder("utf-16le").decode(buffer)
+    if (buffer[0] === 0xfe && buffer[1] === 0xff) return new TextDecoder("utf-16be").decode(buffer)
+    try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(buffer)
+    } catch {
+        return new TextDecoder("windows-1252").decode(buffer)
+    }
 }
 
 const getFileName = (filePath: string) => path.basename(filePath).slice(0, path.basename(filePath).lastIndexOf("."))

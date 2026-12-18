@@ -37,7 +37,7 @@ import { convertProPresenter } from "../converters/propresenter"
 import { convertQuelea } from "../converters/quelea"
 import { convertSoftProjector } from "../converters/softprojector"
 import { convertSongbeamerFiles } from "../converters/songbeamer"
-import { convertTexts } from "../converters/txt"
+import { convertTexts, extractPdfTexts } from "../converters/txt"
 import { convertVerseVIEW } from "../converters/verseview"
 import { convertVideopsalm } from "../converters/videopsalm"
 import {
@@ -521,7 +521,7 @@ export const mainResponses: MainResponses = {
             freeshow_action: () => importAction(data),
             freeshow_stage: () => importStage(data),
             // Text
-            txt: () => convertTexts(data),
+            txt: async () => convertTexts(await extractPdfTexts(data)),
             chordpro: () => convertChordPro(data),
             csv: () => convertCSV(data),
             powerpoint: () => convertPowerpoint(data),

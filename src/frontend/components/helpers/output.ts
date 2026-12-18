@@ -1074,8 +1074,11 @@ export function mergeWithTemplate(slideItems: Item[], templateItems: Item[], add
         const templateItem = clone(sortedTemplateItems[type]?.shift())
         if (!templateItem) return finish()
 
+        // imported lyrics are placed at the top of the slide (txt.ts alignTop): keep that over the template's vertical alignment
+        const keepTop = item.align?.includes("align-items:flex-start")
         item.style = templateItem.style || ""
         item.align = templateItem.align || ""
+        if (keepTop) item.align = item.align.replace(/align-items:[^;]*;?/g, "") + "align-items:flex-start;"
 
         // use template image unless it's empty
         if (type === "media" && templateItem.src) item.src = templateItem.src
