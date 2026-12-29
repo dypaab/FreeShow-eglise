@@ -99,6 +99,15 @@ import { setLanguage } from "./language"
 import { startRemoteController } from "./remoteController"
 import { send } from "./request"
 
+// one unreadable value (e.g. saved by another version) must not stop the rest, or the main window is never shown
+function applySetting(key: SaveListSettings | SaveListSyncedSettings, value: any) {
+    try {
+        updateList[key](value)
+    } catch (err) {
+        console.error("Could not load setting:", key, err)
+    }
+}
+
 export function updateSyncedSettings(data: any) {
     if (!data || !Object.keys(data).length) return
 
@@ -106,7 +115,7 @@ export function updateSyncedSettings(data: any) {
     data = convertTriggersToActions(data)
 
     Object.entries(data).forEach(([key, value]: any) => {
-        if (updateList[key as SaveListSyncedSettings]) updateList[key as SaveListSyncedSettings](value)
+        if (updateList[key as SaveListSyncedSettings]) applySetting(key as SaveListSyncedSettings, value)
         else console.info("RECEIVED UNKNOWN SETTINGS KEY:", key)
     })
 
@@ -123,7 +132,7 @@ export function updateSettings(data: any) {
     }
 
     Object.entries(data).forEach(([key, value]: any) => {
-        if (updateList[key as SaveListSettings]) updateList[key as SaveListSettings](value)
+        if (updateList[key as SaveListSettings]) applySetting(key as SaveListSettings, value)
         else console.info("RECEIVED UNKNOWN SETTINGS KEY:", key)
     })
 
@@ -279,6 +288,9 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
         dataPath.set(v)
     },
     lockedOverlays: (v: any) => {
+        // v1.6.8 stores this as an object
+        if (!Array.isArray(v)) v = []
+
         // only get locked overlays
         v = v.filter((id) => get(overlays)[id]?.locked === true)
 

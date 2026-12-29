@@ -17,6 +17,7 @@
         "no": "No"
     },
     "formats": {
+        "pdf_lyrics": "PDF (lyrics)",
         "show": "Show",
         "project": "Project",
         "template": "Template",
@@ -333,6 +334,7 @@
         "quick_play": "Quick play"
     },
     "error": {
+        "no_lyrics": "No lyrics found in this file. A scanned PDF contains only images.",
         "no_show": "Could not find show",
         "no_layouts": "Could not find any layouts",
         "load": "Could not load",

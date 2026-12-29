@@ -17,6 +17,7 @@
         "no": "Non"
     },
     "formats": {
+        "pdf_lyrics": "PDF (paroles)",
         "show": "Présentation",
         "project": "Projet",
         "template": "Modèle",
@@ -333,6 +334,7 @@
         "quick_play": "Lecture rapide"
     },
     "error": {
+        "no_lyrics": "Aucune parole trouvée dans ce fichier. Un PDF scanné ne contient que des images.",
         "no_show": "Aucune présentation n'a été trouvée",
         "no_layouts": "Aucun calque n'a été trouvé",
         "load": "Chargement impossible",

@@ -521,7 +521,8 @@ export const mainResponses: MainResponses = {
             freeshow_action: () => importAction(data),
             freeshow_stage: () => importStage(data),
             // Text
-            txt: async () => convertTexts(await extractPdfTexts(data)),
+            txt: () => convertTexts(data),
+            pdf_lyrics: async () => convertTexts(await extractPdfTexts(data)),
             chordpro: () => convertChordPro(data),
             csv: () => convertCSV(data),
             powerpoint: () => convertPowerpoint(data),

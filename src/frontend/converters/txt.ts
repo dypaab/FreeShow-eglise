@@ -14,6 +14,7 @@ import { VIRTUAL_BREAK_CHAR } from "../show/slides"
 import { activePopup, activeProject, activeShow, alertMessage, dictionary, drawerTabsData, formatNewShow, groupNumbers, groups, special, splitLines } from "../stores"
 import { translateText } from "../utils/language"
 import { setTempShows } from "./importHelpers"
+import { addToProject } from "./project"
 import { lyricsToSongs, pdfPagesToText, type PdfTextItem } from "./pdfLyrics"
 
 export function getQuickExample() {
@@ -39,7 +40,13 @@ export function convertTexts(files: { content: string; name?: string; extension?
 
     setTimeout(() => {
         // one file can hold several songs ("Chant 1 : ...", "Chant 2 : ..."), each becomes its own show
-        const songs = (files || []).flatMap(({ content, name }) => lyricsToSongs(content.normalize("NFC"), name || ""))
+        const songs = (files || []).flatMap(({ content, name }) => lyricsToSongs(content.normalize("NFC"), name || "")).filter(({ text }) => text.trim())
+        if (!songs.length) {
+            alertMessage.set("error.no_lyrics")
+            activePopup.set("alert")
+            return
+        }
+
         songs.forEach(({ text, name }) => {
             // imported lyrics default to 2 lines per slide, unless the user picked another split in "Create show"
             const maxLines = Number(get(splitLines)) || 2
@@ -48,6 +55,15 @@ export function convertTexts(files: { content: string; name?: string; extension?
         })
 
         setTempShows(tempShows)
+
+        // a single song is opened by setTempShows, but several would only be added somewhere in the drawer list
+        if (tempShows.length > 1) {
+            addToProject(
+                "show",
+                tempShows.map(({ id }) => id)
+            )
+            activeShow.set({ id: tempShows[0].id, type: "show" })
+        }
     }, 50)
 }
 
@@ -56,18 +72,17 @@ export function convertTexts(files: { content: string; name?: string; extension?
 export async function extractPdfTexts(files: { content: string; name?: string; extension?: string; path?: string }[]) {
     GlobalWorkerOptions.workerSrc = "./assets/pdf.worker.min.mjs"
 
-    const converted = await Promise.all(
+    return Promise.all(
         files.map(async (file) => {
-            if (file.extension !== "pdf" || !file.path) return [file]
+            if (file.extension !== "pdf" || !file.path) return file
             try {
-                return [{ ...file, content: pdfPagesToText(await readPdfItems(file.path)) }]
+                return { ...file, content: pdfPagesToText(await readPdfItems(file.path)) }
             } catch (err) {
                 console.error("Could not read PDF text:", err)
-                return []
+                return { ...file, content: "" }
             }
         })
     )
-    return converted.flat()
 }
 
 async function readPdfItems(path: string) {

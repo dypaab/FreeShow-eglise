@@ -36,6 +36,7 @@ const specialImports = {
                 data.push({ name: getFileName(filePath), content: await extractWordText(filePath) })
             } catch (err) {
                 console.error(`Error importing Word file "${filePath}":`, err)
+                data.push({ name: getFileName(filePath), content: "" }) // the renderer tells the user no text was found
             }
         }
 
@@ -172,6 +173,7 @@ async function readFile(filePath: string, encoding: BufferEncoding = "utf8", id?
 
     try {
         if (id === "propresenter" && extension === "pro") content = await decodeProto(filePath)
+        else if (id === "pdf_lyrics") content = "" // read in the renderer, where pdf.js is already set up
         else if (id === "txt") content = await readLyricsFile(filePath, extension)
         else content = await readFileAsync(filePath, encoding)
     } catch (err) {
@@ -193,6 +195,7 @@ export function cleanWordText(text: string): string {
     return text
         .replace(/\r\n?/g, "\n")
         .replace(/[\u000b\u2028]/g, "\n")
+        .replace(/\n\t(?=[^\n:]{2,30}:)/g, "\n\n") // a table column starts with a tab: a song heading there ("Chant 3 : ...") must not stick to the previous column
         .replace(/[\u00a0\u202f\t]/g, " ")
         .split("\n")
         .map((line) => line.replace(/ {2,}/g, " ").trim())
@@ -201,10 +204,7 @@ export function cleanWordText(text: string): string {
         .trim()
 }
 
-// The "Text" import also accepts Word and PDF lyrics. PDF text is extracted in the renderer, where pdf.js is already set up.
 async function readLyricsFile(filePath: string, extension: string): Promise<string> {
-    if (extension === "doc" || extension === "docx") return extractWordText(filePath)
-    if (extension === "pdf") return ""
     const text = decodeText(await readFileBufferAsync(filePath))
     return extension === "md" ? markdownToLyrics(text) : text
 }

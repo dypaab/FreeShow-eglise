@@ -28,11 +28,12 @@
     const freeshow_primary_formats = freeshow_formats.filter((format) => ["freeshow", "freeshow_project"].includes(format.id))
     const freeshow_more_formats = freeshow_formats.filter((format) => ["freeshow_template", "freeshow_action", "freeshow_stage", "freeshow_theme"].includes(format.id))
 
-    const text_formats: { name: string; extensions: string[]; id: string; shortcut?: string; tutorial?: string; popup?: Popups }[] = [
-        { name: "formats.text", extensions: ["txt", "md", "doc", "docx", "pdf"], id: "txt" },
+    const text_formats: { name: string; extensions: string[]; id: string; icon?: string; shortcut?: string; tutorial?: string; popup?: Popups }[] = [
+        { name: "formats.text", extensions: ["txt", "md"], id: "txt" },
+        { name: "Word", extensions: ["doc", "docx"], id: "word" },
+        { name: "formats.pdf_lyrics", extensions: ["pdf"], id: "pdf_lyrics", icon: "pdf" },
         { name: "CSV", extensions: ["csv"], id: "csv" },
         { name: "ChordPro", extensions: ["cho", "crd", "chopro", "chordpro", "chord", "pro", "txt", "onsong"], id: "chordpro" },
-        { name: "Word", extensions: ["doc", "docx"], id: "word" },
         { name: "ProPresenter", extensions: ["pro4", "pro5", "pro6", "pro", "json", "proBundle"], id: "propresenter" },
         {
             name: "EasyWorship",
@@ -58,7 +59,7 @@
 
     const media_formats = [
         { name: "Lessons.church", title: "ChurchApps\nhttps://lessons.church", extensions: ["json", "olp", "olf"], id: "lessons" },
-        { name: "PDF", title: "Added to your project", extensions: ["pdf"], id: "pdf" },
+        { name: "PDF (images)", title: "Added to your project", extensions: ["pdf"], id: "pdf" },
         { name: "PowerPoint", extensions: [], id: "powerpoint" }
     ]
 
@@ -192,7 +193,7 @@
     <HRule title="settings.text_import" />
 
     <div style="display: flex;gap: 5px;">
-        {#each text_formats.filter((a) => ["txt", "word", "chordpro"].includes(a.id)) as format}
+        {#each text_formats.filter((a) => ["txt", "word", "pdf_lyrics", "chordpro"].includes(a.id)) as format}
             <MaterialButton
                 variant="outlined"
                 style="justify-content: start;flex: 1;min-height: 50px;font-weight: normal;"
@@ -211,7 +212,7 @@
                 }}
                 title={format.shortcut ? ` [${format.shortcut}]` : ""}
             >
-                <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.webp" alt="{format.id}-logo" draggable={false} />
+                <img style="height: 60px;width: 70px;" src="./import-logos/{format.icon || format.id}.webp" alt="{format.id}-logo" draggable={false} />
                 <p>{translateText(format.name)}</p>
             </MaterialButton>
         {/each}
@@ -330,7 +331,7 @@
                 }}
                 title={format.shortcut ? ` [${format.shortcut}]` : ""}
             >
-                <img style="height: 60px;width: 70px;" src="./import-logos/{format.id}.webp" alt="{format.id}-logo" draggable={false} />
+                <img style="height: 60px;width: 70px;" src="./import-logos/{format.icon || format.id}.webp" alt="{format.id}-logo" draggable={false} />
                 <p>{translateText(format.name)}</p>
             </MaterialButton>
         {/each}
