@@ -13,9 +13,17 @@ export function compressToZip(entries: { name: string; content?: Buffer | string
     return new Promise((resolve, reject) => {
         const zipfile = new yazl.ZipFile()
 
+        // yazl reads files asynchronously: without a listener, an unreadable file crashes the main process
+        zipfile.on("error", (err) => {
+            console.error(err)
+            reject(err)
+        })
+
         entries.forEach((entry) => {
             try {
                 if (entry.filePath) {
+                    // config files are only created once used (e.g. events.json without any calendar event)
+                    if (!fs.existsSync(entry.filePath)) return
                     zipfile.addFile(entry.filePath, entry.name)
                 } else if (entry.content) {
                     const buffer = typeof entry.content === "string" ? Buffer.from(entry.content, "utf-8") : entry.content
